@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # 1. MongoDB Database
+  db:
+    image: mongo:latest
+    container_name: quiz_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - quiz_network
+
+  # 2. Node.js Backend API
+  backend:
+    build: ./backend
+    container_name: quiz_backend
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://db:27017/quiz_app_mern
+      - JWT_SECRET=prod_super_secret_access_key_xyz_change_me
+      - JWT_REFRESH_SECRET=prod_super_secret_refresh_key_xyz_change_me
+      - JWT_ACCESS_EXPIRATION=15m
+      - JWT_REFRESH_EXPIRATION=7d
+      - RATE_LIMIT_WINDOW_MS=900000
+      - RATE_LIMIT_MAX=200
+      - OPENAI_API_KEY=mock_key_for_now
+      - FRONTEND_URL=http://localhost
+    depends_on:
+      - db
+    networks:
+      - quiz_network
+
+  # 3. React Frontend Nginx Server
+  frontend:
+    build: ./frontend
+    container_name: quiz_frontend
+    ports:
+      - "80:80"
+    environment:
+      - VITE_API_URL=http://localhost:5000/api/v1
+    depends_on:
+      - backend
+    networks:
+      - quiz_network
+
+volumes:
+  mongo_data:
+
+networks:
+  quiz_network:
+    driver: bridge
